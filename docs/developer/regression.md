@@ -38,6 +38,14 @@ SHA-1; the goldens live in `_regression/golden/`, also local. A fresh
 clone has the harness and key scripts but none of these, so the suite
 runs only where they have been set up.
 
+### On GitHub
+
+`.github/workflows/ci.yml` runs on every push and pull request, on
+Windows, Linux and macOS: it builds the core and the headless runner
+(and the app, on Windows) and runs `tests/MZRaku.Core.Tests`, which
+needs no firmware. The suite itself doesn't run there yet, as it needs
+the ROMs; that is planned for v1.6.0.
+
 ### When a case differs
 
 A case prints `DIFF` and what differed (pixels, sound log lines,

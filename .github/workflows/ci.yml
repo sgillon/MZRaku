@@ -1,0 +1,48 @@
+# Builds the portable projects and runs the firmware-free tests on all
+# three platforms (v1.6 Phase 1). No Sharp ROMs and no secrets here: the
+# regression suite, which needs both, joins in Phase 4
+# (docs/v1.6-plan.md). Kept close to the sister project APVSRaku's.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true   # Z80Core
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the headless runner (and the core)
+        run: dotnet build tools/MZRakuHeadless -c Release
+
+      - name: Test
+        run: dotnet test tests/MZRaku.Core.Tests -c Release
+
+      # Windows Forms builds on Windows only.
+      - name: Build the Windows app
+        if: runner.os == 'Windows'
+        run: dotnet build MZRaku.csproj -c Release
