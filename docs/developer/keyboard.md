@@ -293,6 +293,15 @@ The suite (`tools/regress/`) drives keys through the real path with
 
 `tools/regress/README.md` lists every case.
 
+`tests/MZRaku.Core.Tests` (`dotnet test tests/MZRaku.Core.Tests`) needs
+no ROMs. It sends host key events into an `EmulatorSession` and reads
+the matrix as a ROM does, a strobe to port A and the columns from port
+B, on all three machines: each layer, SHIFT, staging, focus loss,
+reset and the auto-typers. It never looks inside the keyboard classes,
+so it holds while they change. A test named `Today_…` pins behaviour
+the v1.6.0 rework means to change, or a difference between machines it
+may level. What the ROM makes of the matrix is the suite's job.
+
 ## For v1.6.0
 
 ### Inconsistencies
@@ -313,7 +322,8 @@ The suite (`tools/regress/`) drives keys through the real path with
   staged keys; the others after.
 - **MZ-80A CTRL has two paths:** the Ctrl flag on every key event
   writes (0, 7) directly, and PC Ctrl and Esc are also holds on (0, 7).
-  A key up without the Ctrl flag clears (0, 7) even while Esc is held.
+  Any other key going down or up without the Ctrl flag clears (0, 7)
+  even while Esc is held.
 - **Shift flag:** the MZ-80A ignores the lag workaround.
 - **Letter case** goes opposite ways: PC Shift types the same capital
   on the MZ-700 and MZ-800, but a lowercase letter on the MZ-80A.

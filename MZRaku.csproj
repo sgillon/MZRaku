@@ -58,6 +58,8 @@
   <ItemGroup>
     <Compile Remove="tools/**/*.cs" />
     <None Remove="tools/**/*" />
+    <Compile Remove="tests/**/*.cs" />
+    <None Remove="tests/**/*" />
     <Compile Remove="Z80Core/**/*.cs" />
     <None Remove="Z80Core/**/*" />
     <Compile Remove="Core/**/*.cs" />

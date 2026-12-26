@@ -52,11 +52,12 @@ is a later Z80Core release.
 | MZRaku.Core | `Core/` | The emulation: the three machines, their chips, keyboard and tape handling, `settings.ini`, and `EmulatorSession`, which runs one machine |
 | MZRaku | repository root | The Windows app: the window, menus, dialogs, debugger and diagnostics (`UI/`), and the Windows sound and gamepad code (`Platform/`) |
 | MZRakuHeadless | `tools/MZRakuHeadless/` | Runs a session with no window and no sound device, as fast as it goes, and writes `--dump` files. The regression suite's second runner |
+| MZRaku.Core.Tests | `tests/MZRaku.Core.Tests/` | Tests of the core that need no Sharp firmware (xUnit): the keyboard, from host key to the 8255's port B. Run with `dotnet test tests/MZRaku.Core.Tests` |
 | MzfBuilder, RomAnalyse | `tools/` | Small developer helpers: build an `.mzf` from a binary; dump and disassemble the MZ-700 monitor's key tables |
 
 `UI/` and `Platform/` are folders inside the one app project, not
 projects of their own. `MZRaku.csproj` compiles every `.cs` under the
-repository root except `Core/`, `Z80Core/` and `tools/`, so a stray
+repository root except `Core/`, `Z80Core/`, `tools/` and `tests/`, so a stray
 `.cs` file anywhere else (in a `_` working folder, say) gets built
 into the app. Scratch projects go outside the repository.
 
@@ -86,6 +87,8 @@ tools/
   regress/         The regression suite: regress.py, key scripts,
                    settings presets.
   MzfBuilder/, RomAnalyse/   Small helpers.
+tests/
+  MZRaku.Core.Tests/   Firmware-free tests of the core.
 docs/
   developer/       These pages.
   usage/           The user's guides.
