@@ -155,7 +155,7 @@ internal static class Program
     /// <summary>
     /// One --keys= event, the way MainForm.InjectScriptedKey delivers it:
     /// a key going down meets the app's hotkeys first, then reaches the
-    /// machine as KeyDown plus KeyPress for its character.
+    /// machine as KeyDown plus KeyText for its character.
     /// </summary>
     private static void DeliverScriptedKey(EmulatorSession session, KeyScript.Event ev)
     {
@@ -166,7 +166,7 @@ internal static class Program
         }
         if (Hotkey(session, ev.KeyData)) return;
         session.KeyDown(ev.KeyData);
-        if (ev.Text is char c) session.KeyPress(c);
+        if (ev.Text is char c) session.KeyText(c);
     }
 
     /// <summary>

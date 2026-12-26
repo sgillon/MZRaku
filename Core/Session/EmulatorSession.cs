@@ -140,7 +140,7 @@ public sealed class EmulatorSession
     /// <summary>
     /// Play a --keys script: after each frame, the events now due go to
     /// <paramref name="deliver"/>, which feeds them in as host keys
-    /// (through <see cref="KeyDown"/>, <see cref="KeyPress"/> and
+    /// (through <see cref="KeyDown"/>, <see cref="KeyText"/> and
     /// <see cref="KeyUp"/>, after any front-end hotkeys). Keys it
     /// delivers get through even when <see cref="IgnoresHostKeys"/>.
     /// </summary>
@@ -165,19 +165,19 @@ public sealed class EmulatorSession
     /// </summary>
     public bool IgnoresHostKeys => DumpTrace != null && !_deliveringScriptedKey;
 
-    // Key events go straight to the machine's keyboard (IKeyboardInput),
-    // which owns the mapping and the PC-shift handling. The key keeps
-    // its modifier flags so the override layer can match bindings such
-    // as Control+G.
+    // Key events go straight to the machine's keyboard (IKeyboardInput,
+    // whose contract they follow), which owns the mapping and the
+    // PC-shift handling. The key keeps its modifier flags so the override
+    // layer can match bindings such as Control+G.
 
     /// <summary>A host key went down. True if the machine used it.</summary>
     public bool KeyDown(HostKey key) =>
         !IgnoresHostKeys && Active.KeyboardInput.OnKeyDown(key);
 
-    /// <summary>The character a host key press typed.</summary>
-    public void KeyPress(char c)
+    /// <summary>The character a host key typed (its text event).</summary>
+    public void KeyText(char c)
     {
-        if (!IgnoresHostKeys) Active.KeyboardInput.OnKeyPress(c);
+        if (!IgnoresHostKeys) Active.KeyboardInput.OnText(c);
     }
 
     /// <summary>A host key came up. True if the machine used it.</summary>

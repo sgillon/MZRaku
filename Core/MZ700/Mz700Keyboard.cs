@@ -48,7 +48,7 @@ public sealed class Mz700Keyboard : KeyboardMatrixBase
     protected override (int Row, int Col) ShiftSlot => (8, 0);
 
     /// <summary>
-    /// PC KeyDown. Returns true if the form should consider the
+    /// Host key-down (<see cref="IKeyboardInput"/>). Returns true if the form should consider the
     /// event handled. <paramref name="keyData"/> is the host's
     /// combined VK + modifier flags (e.g. <c>Control | G</c>) so
     /// the override layer can match modifier-aware bindings; the
@@ -61,14 +61,14 @@ public sealed class Mz700Keyboard : KeyboardMatrixBase
     ///   2. <see cref="Mz700SpecialKeyMap"/> — built-in non-character
     ///      keys (cursors, F-keys, Enter, Esc, GRAPH, ALPHA, MZ
     ///      Ctrl).
-    ///   3. Defer to <see cref="OnKeyPress"/> for printables, which
+    ///   3. Defer to <see cref="Character"/> for printables, which
     ///      consults <see cref="Mz700CharMap"/> with the resolved Unicode
     ///      character so host keyboard layout / AltGr / dead keys
     ///      all work transparently.
     ///
     /// Shift-race avoidance: the form no longer calls SetShift in
     /// its KeyDown handler. For non-shift, non-modifier character
-    /// keys we don't touch matrix(8,0) until OnKeyPress
+    /// keys we don't touch matrix(8,0) until Character
     /// resolves the character — otherwise we'd write a
     /// PC-shift-derived value that disagrees with the upcoming
     /// press's MzShift requirement (UK `'` → MZ-shift ON; UK
@@ -76,9 +76,8 @@ public sealed class Mz700Keyboard : KeyboardMatrixBase
     /// cache the wrong shift state across frames in the gap
     /// between the two events.
     /// </summary>
-    public override bool OnKeyDown(HostKey keyData)
+    protected override bool KeyDown(HostKey keyData)
     {
-        _pcShift = PcShiftAfterKeyDown(keyData);
         var bareVk = keyData & HostKey.KeyCode;
         if (_holds.ContainsKey(bareVk)) return true; // auto-repeat: bit already held
 
@@ -126,30 +125,26 @@ public sealed class Mz700Keyboard : KeyboardMatrixBase
         // Layer 3: defer to KeyPress for character-driven mapping.
         // Deliberately do NOT touch matrix(8,0) here — see
         // the shift-race note in the XML doc above.
-        _pendingDownVk = bareVk;
+        AwaitText(bareVk);
         return false;
     }
 
     /// <summary>
-    /// PC KeyPress. Pairs the resolved Unicode char with the
-    /// pending KeyDown VK and asserts the corresponding matrix bits.
+    /// The character a key typed, which the base has paired with its key
+    /// down (<see cref="KeyboardMatrixBase.OnText"/>): assert the
+    /// corresponding matrix bits.
     ///
     /// Write order matters here: matrix(8,0) is written BEFORE the
     /// key bit so any GETKY scan that picks up the key bit also reads
     /// the matching shift state — the auto-typer's AwaitShiftScan
     /// staging exists for the same reason on its side. Combined with
-    /// <see cref="OnKeyDown"/> no longer touching shift state on
+    /// <see cref="KeyDown"/> no longer touching shift state on
     /// character keys, this closes the cross-frame race where the gap
-    /// between OnKeyDown and OnKeyPress could leave SHIFT at a value
+    /// between OnKeyDown and Character could leave SHIFT at a value
     /// that didn't match the press's MzShift.
     /// </summary>
-    public override void OnKeyPress(char ch)
+    protected override void Character(HostKey vk, char ch)
     {
-        Diag.LastKeyChar = ch;
-        if (_pendingDownVk == HostKey.None) return;
-        var vk = _pendingDownVk;
-        _pendingDownVk = HostKey.None;
-
         if (!Mz700CharMap.TryLookup(ch, out var p))
         {
             Diag.Record(InputLayer.None, -1, -1, null);
@@ -182,24 +177,21 @@ public sealed class Mz700Keyboard : KeyboardMatrixBase
     }
 
     /// <summary>
-    /// PC KeyUp. Releases whichever matrix bits this VK's KeyDown
+    /// Host key-up. Releases whichever matrix bits this VK's KeyDown
     /// asserted, then recomputes the MZ shift bit from remaining
     /// holds and the user's actual PC shift state.
     /// <paramref name="keyData"/> is the combined VK + modifiers;
     /// the bare VK is what's keyed in <see cref="KeyboardMatrixBase._holds"/>.
     ///
     /// Always recomputes shift state at the end — even when no
-    /// hold matched the released VK — because the form no longer
-    /// calls SetShift on shift-key release: that path now flows
-    /// through here, with <see cref="KeyboardMatrixBase.PcShiftAfterKeyUp"/>
-    /// giving the post-release modifier state.
+    /// hold matched the released VK — because a Shift key's release
+    /// flows through here too, its key-up's flags giving the
+    /// post-release modifier state.
     /// </summary>
-    public override bool OnKeyUp(HostKey keyData)
+    protected override bool KeyUp(HostKey keyData)
     {
-        _pcShift = PcShiftAfterKeyUp(keyData);
         Diag.LastKeyUp = keyData;
         var bareVk = keyData & HostKey.KeyCode;
-        if (_pendingDownVk == bareVk) _pendingDownVk = HostKey.None;
 
         bool handled = false;
         if (_holds.TryGetValue(bareVk, out var h))

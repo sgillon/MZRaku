@@ -126,7 +126,7 @@ never committed.
 | `FrameBuffer` | core → front end | The rendered picture: 32-bit ARGB pixels, 320 × 200 (640 × 200 in the MZ-800's 640 modes). The front end scales and shows it. The app copies it into a GDI+ bitmap (`UI/FrameBufferBitmap.cs`) |
 | `IAudioOut` | front end → core | A sound device the core writes 16-bit mono PCM to. The app's is `Platform/WinmmWaveOut.cs`; the headless runner's is `NullAudioOut`. `Sound` feeds it from its own background thread |
 | `IJoystickSource` | front end → core | The host gamepad, polled once a frame. The app's is `Platform/JoystickInput.cs` |
-| `IKeyboardInput` | front end → core | Where host key events go: key down, key press (the character), key up, focus lost. Each machine's keyboard implements it |
+| `IKeyboardInput` | front end → core | Where host key events go: key down, text (the character it typed), key up, focus lost, with the modifier flags as they stand after each event. `KeyboardMatrixBase` implements it for every machine |
 | `HostKey` | front end → core | The core's key code. A copy of WinForms `Keys` (same names and values), checked at startup by `UI/HostKeyParity.cs` because the app casts between the two. Saved key overrides use its names; `HostKeyNames` pins the name of each value that has more than one |
 
 ## Inside the core
@@ -201,7 +201,7 @@ It owns:
   LOAD reads it), `LoadBasic`, `LoadBasicSource`. Anything that has to
   wait for the ROM to boot is queued with the `AutoLoadOrchestrator`,
   which watches VRAM for each ROM's ready screen.
-- **Keys:** `KeyDown`, `KeyPress`, `KeyUp` and `ReleaseHostKeys` pass
+- **Keys:** `KeyDown`, `KeyText`, `KeyUp` and `ReleaseHostKeys` pass
   host keys to the machine's keyboard; `UseKeyScript` plays a
   `--keys` script.
 - **Running:** `RunFrame`, `Reset`, `Stop`, and the speed multiplier.

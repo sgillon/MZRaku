@@ -6,8 +6,8 @@ namespace MZRaku.Core;
 /// MZ-80A analogue of <see cref="Mz700SpecialKeyMap"/>. Built-in defaults for
 /// PC virtual-keys that don't produce a printable character (Enter,
 /// cursor arrows, INST/DEL, CLR/HOME, BREAK/CTRL, GRPH). Consulted by
-/// <see cref="Mz80aKeyboard.OnKeyDown"/> before deferring to the
-/// char-driven path — non-printables never reach OnKeyPress and would
+/// <see cref="Mz80aKeyboard.KeyDown"/> before deferring to the
+/// char-driven path — non-printables type no character and would
 /// otherwise fall through unhandled.
 /// </summary>
 public static class Mz80aSpecialKeyMap

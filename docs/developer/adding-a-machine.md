@@ -78,7 +78,8 @@ the closest existing machine.
 - [ ] **Keyboard**: `…MatrixReference.cs` (every cell, from the
   manuals; the char map is built from it), `…SpecialKeyMap.cs`,
   `…CharMap.cs` and `…CharMapOverrides.cs`, `…Keyboard.cs` (derives
-  from `KeyboardMatrixBase`, implements `IKeyboardInput`),
+  from `KeyboardMatrixBase`, which implements `IKeyboardInput`; the
+  machine supplies `KeyDown`, `Character` and `KeyUp`),
   `…KeyboardLayout.cs` (the physical keyboard, for drawing it),
   `…KeyTables.cs` (the ROM's key tables read backwards, for the Font
   Sheet). See [`keyboard.md`](keyboard.md).

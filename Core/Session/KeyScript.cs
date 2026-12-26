@@ -46,7 +46,7 @@ public sealed class KeyScript
 
     /// <summary>
     /// One host event. A Down with <see cref="Text"/> is followed by a
-    /// text (KeyPress) event unless a hotkey consumes the key.
+    /// text event unless a hotkey consumes the key.
     /// </summary>
     public readonly record struct Event(int Frame, EventKind Kind, HostKey KeyData, char? Text);
 

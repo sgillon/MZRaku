@@ -226,15 +226,36 @@ public class KeyboardTests
     }
 
     [Theory]
-    // The key-up's own Shift flag can lag (WinForms). The MZ-80A trusts it.
-    [InlineData(M.MZ700, "7,3"), InlineData(M.MZ800, "7,3"), InlineData(M.MZ80A, "0,0 7,5")]
-    public void Today_LaggingShiftFlagOnShiftUp(MachineType m, string cells)
+    // The core takes the flags as given (v1.6 Phase 1.3): a front end
+    // whose host reports them late corrects them first. Until then the
+    // MZ-700 and MZ-800 counted a Shift key-up as Shift released whatever
+    // its flags said.
+    [InlineData(M.MZ700, "7,3 8,0"), InlineData(M.MZ800, "7,3 8,0"), InlineData(M.MZ80A, "0,0 7,5")]
+    public void ShiftFlagsAreTakenAsGiven(MachineType m, string cells)
     {
         var rig = new KeyboardRig(m);
         rig.Down(HostKey.Right | Shift);
         rig.Frames(2);
-        rig.Up(HostKey.ShiftKey | Shift);
+        rig.Up(HostKey.ShiftKey | Shift);    // a Shift key-up still flagged Shift
         Assert.Equal(cells, rig.Scan());
+    }
+
+    [Theory]
+    [InlineData(M.MZ700), InlineData(M.MZ80A), InlineData(M.MZ800)]
+    public void TextPairsWithTheLatestKeyDownOnly(MachineType m)
+    {
+        var expected = new KeyboardRig(m);
+        expected.Down(HostKey.B, 'b');
+        var rig = new KeyboardRig(m);
+        rig.Down(HostKey.A);                 // its text never comes
+        rig.Down(HostKey.B, 'b');
+        Assert.Equal(expected.Scan(), rig.Scan());
+        rig.Up(HostKey.A);
+        Assert.Equal(expected.Scan(), rig.Scan());
+        rig.Text('a');                       // nothing waits for it now
+        Assert.Equal(expected.Scan(), rig.Scan());
+        rig.Up(HostKey.B);
+        Assert.Equal("", rig.Scan());
     }
 
     // --- special keys ---

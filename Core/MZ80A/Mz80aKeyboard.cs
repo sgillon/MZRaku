@@ -10,9 +10,9 @@ namespace MZRaku.Core;
 /// Two-layer input mirroring the MZ-700 stack:
 ///   1. Mz80aSpecialKeyMap (non-printables — arrows, INST/DEL, HOME,
 ///      BREAK/CTRL, GRPH, Enter) is consulted in
-///      <see cref="OnKeyDown"/> and asserts directly.
+///      <see cref="KeyDown"/> and asserts directly.
 ///   2. Character keys defer from OnKeyDown to
-///      <see cref="OnKeyPress"/>, which looks the resolved char up
+///      <see cref="Character"/>, which looks the resolved char up
 ///      in <see cref="Mz80aCharMap"/> and asserts strobe/bit +
 ///      explicit MZ-shift. This routes chars by the GLYPH the OS
 ///      produced, so UK PC layouts and PC muscle memory both work
@@ -40,7 +40,7 @@ public sealed class Mz80aKeyboard : KeyboardMatrixBase
     /// shifted → MZ 'a' (lowercase). When true, letters follow PC
     /// muscle memory: unshifted → lowercase, shifted → uppercase.
     /// Implemented by flipping the char-map's MzShift bit for
-    /// letter chars in <see cref="OnKeyPress"/>. Digits and
+    /// letter chars in <see cref="Character"/>. Digits and
     /// punctuation are unaffected — their char-map entries decide
     /// shift by glyph identity, not case.
     /// </summary>
@@ -49,7 +49,7 @@ public sealed class Mz80aKeyboard : KeyboardMatrixBase
     /// <summary>
     /// User-editable physical-key overrides for MZ-80A, consulted
     /// before <see cref="Mz80aSpecialKeyMap"/> in
-    /// <see cref="OnKeyDown"/>. Same <see cref="KeyOverride"/>
+    /// <see cref="KeyDown"/>. Same <see cref="KeyOverride"/>
     /// shape as MZ-700 — the matrix is the same 10-strobe × 8-bit
     /// topology so nothing here is machine-specific. Null = no
     /// overrides layer wired.
@@ -62,13 +62,12 @@ public sealed class Mz80aKeyboard : KeyboardMatrixBase
     /// Host key-down (<see cref="IKeyboardInput"/>). Returns true if the
     /// key was consumed (the front end treats it as handled). Non-printables
     /// (Mz80aSpecialKeyMap) return true and assert directly; character
-    /// keys return false and wait for OnKeyPress to pair them with
+    /// keys return false and wait for Character to pair them with
     /// a char.
     /// </summary>
-    public override bool OnKeyDown(HostKey keyData)
+    protected override bool KeyDown(HostKey keyData)
     {
         var key = keyData & HostKey.KeyCode;
-        _pcShift = (keyData & HostKey.Shift) != 0;
         SetMatrix(0, 7, (keyData & HostKey.Control) != 0);
 
         Diag.LastKeyDown = keyData;
@@ -117,25 +116,21 @@ public sealed class Mz80aKeyboard : KeyboardMatrixBase
             return true;
         }
 
-        // Defer to OnKeyPress for char-driven mapping.
-        _pendingDownVk = key;
+        // Defer to Character for char-driven mapping.
+        AwaitText(key);
         return false;
     }
 
     /// <summary>
-    /// Paired with the preceding OnKeyDown. Looks up the resolved
+    /// The character a key typed, which the base has paired with its
+    /// key down (<see cref="KeyboardMatrixBase.OnText"/>). Looks up the resolved
     /// char in <see cref="Mz80aCharMap"/> and asserts the
     /// corresponding matrix slot with the explicit MZ-shift the
     /// char-map dictates. If the char isn't in the map, the press
     /// is silently dropped — preferable to mis-translating it.
     /// </summary>
-    public override void OnKeyPress(char ch)
+    protected override void Character(HostKey vk, char ch)
     {
-        Diag.LastKeyChar = ch;
-        if (_pendingDownVk == HostKey.None) return;
-        var vk = _pendingDownVk;
-        _pendingDownVk = HostKey.None;
-
         if (!Mz80aCharMap.TryLookup(ch, out var p))
         {
             Diag.Record(InputLayer.None, -1, -1, null);
@@ -170,13 +165,11 @@ public sealed class Mz80aKeyboard : KeyboardMatrixBase
         Diag.Record(InputLayer.Character, p.Strobe, p.Bit, mzShift);
     }
 
-    public override bool OnKeyUp(HostKey keyData)
+    protected override bool KeyUp(HostKey keyData)
     {
         var key = keyData & HostKey.KeyCode;
-        _pcShift = (keyData & HostKey.Shift) != 0;
         if ((keyData & HostKey.Control) == 0) SetMatrix(0, 7, false);
         Diag.LastKeyUp = keyData;
-        if (_pendingDownVk == key) _pendingDownVk = HostKey.None;
 
         bool handled = false;
         if (_holds.TryGetValue(key, out var h))

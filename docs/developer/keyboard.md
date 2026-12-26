@@ -4,7 +4,8 @@ How a key gets from the host to the emulated ROM, on all three
 machines. This page is for someone changing the code. The user's view
 of the keyboard is in [`docs/usage/keyboard.md`](../usage/keyboard.md).
 
-It describes v1.5.0, after step 4.11a. v1.6.0 reworks this layer
+It describes v1.5.0, after step 4.11a, plus the v1.6.0 rework so far
+(Phase 1 step 3, one input contract). v1.6.0 reworks this layer
 (MZRakuCLI brings a second front end, SDL). The two lists at the end,
 [inconsistencies](#inconsistencies) and
 [WinForms-shaped parts](#winforms-shaped-parts), are written for that
@@ -37,7 +38,7 @@ A host key gets to the matrix in one of three ways, tried in order:
 | File | What it holds |
 |---|---|
 | `Core/Host/HostKey.cs` | The core's key code: a copy of WinForms `Keys` (same names and values) |
-| `Core/Host/IKeyboardInput.cs` | The input contract a front end calls: key down, key press (the character), key up, focus lost |
+| `Core/Host/IKeyboardInput.cs` | The input contract every front end follows: key down, text (the character), key up, focus lost, with the modifier flags as they stand after each event |
 | `Core/Keyboard/KeyboardMatrixBase.cs` | Shared by all three keyboards: the matrix bytes, holds, SHIFT resolution, staging, scan observation |
 | `Core/Keyboard/KeyboardAutoTyper.cs` | The MZ-700 and MZ-800 auto-typer |
 | `Core/Keyboard/KeyOverride.cs` | The key-override store, one per machine |
@@ -62,8 +63,9 @@ App hotkeys and menu shortcuts (Ctrl+R reset, Ctrl+B BASIC, Ctrl+P
 screenshot, Alt+Enter full screen, Pause, and others) are used there
 and go no further. Everything else arrives as WinForms `KeyDown`,
 `KeyPress` (the character, if the key typed one) and `KeyUp`. The
-handlers cast `Keys` to `HostKey`, modifier flags included, and call
-`EmulatorSession.KeyDown` / `KeyPress` / `KeyUp`. When the window
+handlers cast `Keys` to `HostKey`, modifier flags included, correct
+the Shift flag (see [Shift flag lag](#shift)), and call
+`EmulatorSession.KeyDown` / `KeyText` / `KeyUp`. When the window
 loses focus (`Deactivate`) it calls `ReleaseHostKeys`, because the
 key-ups will go to another window.
 
@@ -76,24 +78,29 @@ get through.
 **Scripted keys.** A `--keys` script (`KeyScript`) gives a list of
 host events stamped with frame numbers. The front end delivers each
 the way a real key arrives: `MainForm.InjectScriptedKey` sends it
-through `ProcessCmdKey` first, then key down and key press. The
+through `ProcessCmdKey` first, then key down and text. The
 headless runner does the same in `DeliverScriptedKey`, with its own
 copy of the hotkey list. `type` uses a fixed UK layout to pick the key
 and Shift for each character, so a script gives the same result on any
 host.
 
-**Keyboard.** Each machine's keyboard handles the three events:
+**Keyboard.** `KeyboardMatrixBase` implements `IKeyboardInput` the
+same way for every machine: it records PC Shift from each key event's
+flags, and pairs a text event with the key down waiting for one. Each
+machine's keyboard supplies the rest:
 
-- **Key down:** it records PC Shift, then tries the three layers. Layers 1 and 2
+- **Key down** (`KeyDown`): it tries the three layers. Layers 1 and 2
   press the matrix cell straight away and return true ("handled").
   Shift on its own does nothing yet (see [SHIFT](#shift)). Any other
-  key is remembered as `_pendingDownVk` and the method returns false,
-  waiting for its character.
-- **Key press:** it pairs the character with `_pendingDownVk`, looks
-  it up in the char map, and presses that cell. A character the map
-  doesn't hold is dropped.
-- **Key up:** it releases the key's cell, drops it if still staged,
-  and recomputes SHIFT.
+  key is left waiting for its text (`AwaitText`) and the method
+  returns false.
+- **Text** (`Character`): the base hands over the character with the
+  key that typed it; the char map gives the cell, which is pressed. A
+  character the map doesn't hold is dropped, and so is text with no
+  key down waiting (from an input method, say), or after its key came
+  up.
+- **Key up** (`KeyUp`): it releases the key's cell, drops it if still
+  staged, and recomputes SHIFT.
 
 Each press is recorded as a *hold*: the cell, keyed by the host key
 that caused it, plus its SHIFT requirement. A held key repeating (OS
@@ -156,13 +163,15 @@ What gets staged differs by machine:
 
 **Releasing.** A key's cell clears at once on key up, then SHIFT is
 recomputed. (Staging the release too was tried once and opened its
-own race: see the comment in `Mz80aKeyboard.OnKeyUp`.)
+own race: see the comment in `Mz80aKeyboard.KeyUp`.)
 
-**Shift flag lag.** On the first Shift key-down the host's Shift flag
-can be missing, so `PcShiftAfterKeyDown` also counts the Shift key
-itself, and `PcShiftAfterKeyUp` stops counting a released Shift key
-whose flag is still set. The MZ-700 and MZ-800 use both; the MZ-80A
-reads the flag only.
+**Shift flag lag.** The core takes the Shift flag as each event gives
+it. Windows can report it late: missing from the first Shift
+key-down, or still set on a Shift key's key-up. The WinForms front end
+corrects both (`MainForm.ToHostKey`) before the event reaches the
+core, so it does for all three machines. Until v1.6 Phase 1.3 the
+MZ-700 and MZ-800 keyboards did this themselves and the MZ-80A didn't.
+`--keys` scripts already give Shift keys the right flags.
 
 ## Every frame
 
@@ -307,7 +316,7 @@ may level. What the ROM makes of the matrix is the suite's job.
 ### Inconsistencies
 
 - **Layering is written three times.** Each keyboard has its own
-  `OnKeyDown` / `OnKeyPress` / `OnKeyUp` doing override → special →
+  `KeyDown` / `Character` / `KeyUp` doing override → special →
   char, with small differences: the MZ-80A checks for Shift before
   overrides, and re-applies SHIFT on auto-repeat; the others don't.
 - **Staging differs.** The MZ-700 and MZ-800 hold special and override
@@ -324,7 +333,8 @@ may level. What the ROM makes of the matrix is the suite's job.
   writes (0, 7) directly, and PC Ctrl and Esc are also holds on (0, 7).
   Any other key going down or up without the Ctrl flag clears (0, 7)
   even while Esc is held.
-- **Shift flag:** the MZ-80A ignores the lag workaround.
+- ~~**Shift flag:** the MZ-80A ignores the lag workaround.~~ Gone in
+  v1.6 Phase 1.3: the front end corrects the flag for every machine.
 - **Letter case** goes opposite ways: PC Shift types the same capital
   on the MZ-700 and MZ-800, but a lowercase letter on the MZ-80A.
   Only the MZ-80A has a setting to swap.
@@ -348,15 +358,16 @@ may level. What the ROM makes of the matrix is the suite's job.
 
 ### WinForms-shaped parts
 
-- **Key down, then key press.** The character arrives as a separate
-  event that `_pendingDownVk` pairs with the key that caused it. SDL
-  sends text (`SDL_TEXTINPUT`) without saying which key produced it.
+- ~~**Key down, then key press.**~~ Done in v1.6 Phase 1.3: the
+  contract is key down, text, key up, and the base pairs the text with
+  its key down, which serves SDL's text event too (it doesn't say which
+  key produced it).
 - **`HostKey` is WinForms `Keys`:** Windows virtual-key codes with
   modifier flags in the high bits (`UI/HostKeyParity.cs` checks they
   stay equal). Left and right Ctrl, Shift and Alt arrive as one key;
   AltGr arrives as Ctrl+Alt.
-- **The Shift flag lag workaround** (`PcShiftAfterKeyDown`,
-  `PcShiftAfterKeyUp`).
+- ~~**The Shift flag lag workaround.**~~ Moved to the WinForms front
+  end in v1.6 Phase 1.3.
 - **Hotkeys live in the front end** (`ProcessCmdKey` and menu
   shortcuts), and the headless runner keeps a copy that has to match.
 - **Focus loss** comes from the form's `Deactivate`.

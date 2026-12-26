@@ -6,9 +6,9 @@ namespace MZRaku.Core;
 /// all three machines' keyboards so the HID Diagnostic pane renders a
 /// single consistent view regardless of which machine is monitored.
 /// <see cref="Override"/> is populated by each machine's OnKeyDown
-/// (<see cref="Mz700Keyboard.OnKeyDown"/>,
-/// <see cref="Mz80aKeyboard.OnKeyDown"/>,
-/// <see cref="Mz800Keyboard.OnKeyDown"/>) — each carries its own
+/// (<see cref="Mz700Keyboard.KeyDown"/>,
+/// <see cref="Mz80aKeyboard.KeyDown"/>,
+/// <see cref="Mz800Keyboard.KeyDown"/>) — each carries its own
 /// <see cref="KeyOverride"/> field, wired via the Settings dialog
 /// per machine.
 /// </summary>

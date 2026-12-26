@@ -1188,14 +1188,30 @@ public sealed class MainForm : Form
     // values, so a cast converts it.
     private void OnKeyDown(object? s, KeyEventArgs e)
     {
-        if (_session.KeyDown((HostKey)e.KeyData)) e.Handled = true;
+        if (_session.KeyDown(ToHostKey(e.KeyData, down: true))) e.Handled = true;
     }
 
-    private void OnKeyPress(object? s, KeyPressEventArgs e) => _session.KeyPress(e.KeyChar);
+    private void OnKeyPress(object? s, KeyPressEventArgs e) => _session.KeyText(e.KeyChar);
 
     private void OnKeyUp(object? s, KeyEventArgs e)
     {
-        if (_session.KeyUp((HostKey)e.KeyData)) e.Handled = true;
+        if (_session.KeyUp(ToHostKey(e.KeyData, down: false))) e.Handled = true;
+    }
+
+    /// <summary>
+    /// The core takes modifier flags as given (<see cref="IKeyboardInput"/>):
+    /// a Shift key's own key-down carries Shift and its key-up doesn't.
+    /// Windows can report them late, the flag missing from the first
+    /// Shift key-down or still set on its key-up, so correct both here.
+    /// (Until v1.6 Phase 1.3 the MZ-700 and MZ-800 keyboards did this.)
+    /// </summary>
+    private static HostKey ToHostKey(Keys keyData, bool down)
+    {
+        var key = (HostKey)keyData;
+        var code = keyData & Keys.KeyCode;
+        if (code is Keys.ShiftKey or Keys.LShiftKey or Keys.RShiftKey)
+            key = down ? key | HostKey.Shift : key & ~HostKey.Shift;
+        return key;
     }
 
     private void OnDragEnter(object? s, DragEventArgs e)

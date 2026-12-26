@@ -6,8 +6,8 @@ namespace MZRaku.Core;
 /// Built-in defaults: PC virtual-key → MZ-700 matrix position for keys
 /// that don't produce a printable character (cursor keys, function keys,
 /// Enter, Esc, Backspace, Insert, MZ Ctrl, ALPHA / GRAPH mode keys).
-/// These are handled directly in <see cref="Mz700Keyboard.OnKeyDown"/> — they
-/// don't fire WinForms KeyPress, so the char-driven path can't see them.
+/// These are handled directly in <see cref="Mz700Keyboard.KeyDown"/> — they
+/// type no character, so the char-driven path can't see them.
 ///
 /// Users can override any of these via <see cref="KeyOverride"/>, which
 /// is consulted first. Mz700SpecialKeyMap entries are bare VKs only — modifier

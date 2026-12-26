@@ -11,12 +11,12 @@ namespace MZRaku.Core;
 /// <see cref="Mz80aKeyboard"/>: SHIFT at strobe 8 bit 0, the same
 /// scan-driven auto-typer, and the same staging of keys behind SHIFT.
 ///
-/// Layered lookup in <see cref="OnKeyDown"/>:
+/// Layered lookup in <see cref="KeyDown"/>:
 ///   1. <see cref="Overrides"/> — user physical-key bindings
 ///      ([KeyOverrides.MZ800]).
 ///   2. <see cref="Mz800SpecialKeyMap"/> — built-in non-character keys
 ///      (cursors, F1-F5, Enter, TAB, Esc/BREAK, GRAPH, ALPHA, MZ CTRL).
-///   3. Defer to <see cref="OnKeyPress"/> for printables, which
+///   3. Defer to <see cref="Character"/> for printables, which
 ///      consults <see cref="Mz800CharMap"/> (with its [CharMap.MZ800]
 ///      overrides) with the resolved Unicode character.
 ///
@@ -29,7 +29,7 @@ public sealed class Mz800Keyboard : KeyboardMatrixBase
     /// <summary>
     /// User-editable physical-key overrides (<c>[KeyOverrides.MZ800]</c>),
     /// consulted before <see cref="Mz800SpecialKeyMap"/> in
-    /// <see cref="OnKeyDown"/>. Same <see cref="KeyOverride"/> shape as
+    /// <see cref="KeyDown"/>. Same <see cref="KeyOverride"/> shape as
     /// MZ-700 / MZ-80A. Null = no overrides layer wired.
     /// </summary>
     internal KeyOverride? Overrides;
@@ -50,8 +50,8 @@ public sealed class Mz800Keyboard : KeyboardMatrixBase
     protected override (int Row, int Col) ShiftSlot => (8, 0);
 
     /// <summary>
-    /// PC KeyDown. Returns true if the form should consider the event
-    /// handled. Mirrors <see cref="Mz700Keyboard.OnKeyDown"/>:
+    /// Host key-down (<see cref="IKeyboardInput"/>). Returns true if the form should consider the event
+    /// handled. Mirrors <see cref="Mz700Keyboard.KeyDown"/>:
     ///   - Auto-repeat: if the VK is already held, no-op return true.
     ///   - Mz800SpecialKeyMap match: drive matrix directly, pass PC shift
     ///     through (no explicit shift requirement on the hold).
@@ -59,12 +59,11 @@ public sealed class Mz800Keyboard : KeyboardMatrixBase
     ///     press's char-map entry may want to override it. Deferring
     ///     lets <see cref="KeyboardMatrixBase.EffectiveMzShift"/>
     ///     resolve at press-time.
-    ///   - Otherwise: defer to OnKeyPress so the resolved character
+    ///   - Otherwise: defer to Character so the resolved character
     ///     drives the CharMap lookup.
     /// </summary>
-    public override bool OnKeyDown(HostKey keyData)
+    protected override bool KeyDown(HostKey keyData)
     {
-        _pcShift = PcShiftAfterKeyDown(keyData);
         var bareVk = keyData & HostKey.KeyCode;
         if (_holds.ContainsKey(bareVk)) return true;
 
@@ -99,24 +98,20 @@ public sealed class Mz800Keyboard : KeyboardMatrixBase
 
         if (IsShiftKey(bareVk)) return false;
 
-        _pendingDownVk = bareVk;
+        AwaitText(bareVk);
         return false;
     }
 
     /// <summary>
-    /// PC KeyPress. Pairs the resolved Unicode char with the pending
-    /// KeyDown VK and asserts the corresponding matrix bits. Write
+    /// The character a key typed, which the base has paired with its
+    /// key down (<see cref="KeyboardMatrixBase.OnText"/>): assert the
+    /// corresponding matrix bits. Write
     /// order: SHIFT state BEFORE the key bit so any
     /// GETKY scan that picks up the key bit also reads the matching
     /// shift state.
     /// </summary>
-    public override void OnKeyPress(char ch)
+    protected override void Character(HostKey vk, char ch)
     {
-        Diag.LastKeyChar = ch;
-        if (_pendingDownVk == HostKey.None) return;
-        var vk = _pendingDownVk;
-        _pendingDownVk = HostKey.None;
-
         if (!Mz800CharMap.TryLookup(ch, out var p))
         {
             Diag.Record(InputLayer.None, -1, -1, null);
@@ -142,16 +137,14 @@ public sealed class Mz800Keyboard : KeyboardMatrixBase
     }
 
     /// <summary>
-    /// PC KeyUp. Releases whichever matrix bits this VK's KeyDown
+    /// Host key-up. Releases whichever matrix bits this VK's KeyDown
     /// asserted, drops any pending staged press for this VK, then
     /// recomputes MZ shift state from remaining holds + PC shift.
     /// </summary>
-    public override bool OnKeyUp(HostKey keyData)
+    protected override bool KeyUp(HostKey keyData)
     {
-        _pcShift = PcShiftAfterKeyUp(keyData);
         Diag.LastKeyUp = keyData;
         var bareVk = keyData & HostKey.KeyCode;
-        if (_pendingDownVk == bareVk) _pendingDownVk = HostKey.None;
 
         bool handled = false;
         if (_holds.TryGetValue(bareVk, out var h))

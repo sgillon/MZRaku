@@ -48,11 +48,11 @@ internal sealed class KeyboardRig
     public bool Down(HostKey key, char? text = null)
     {
         bool handled = _session.KeyDown(key);
-        if (text is char c) _session.KeyPress(c);
+        if (text is char c) _session.KeyText(c);
         return handled;
     }
 
-    public void Text(char c) => _session.KeyPress(c);
+    public void Text(char c) => _session.KeyText(c);
     public bool Up(HostKey key) => _session.KeyUp(key);
     public void LoseFocus() => _session.ReleaseHostKeys();
     public void Reset() => _session.Active.Reset();

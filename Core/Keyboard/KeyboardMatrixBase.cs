@@ -6,9 +6,9 @@ namespace MZRaku.Core;
 /// Shared plumbing for the three Sharp keyboards
 /// (<see cref="Mz700Keyboard"/>, <see cref="Mz800Keyboard"/> and
 /// <see cref="Mz80aKeyboard"/>): the
-/// 10 × 8 active-low matrix backing, the KeyDown→KeyPress→KeyUp
-/// hold bookkeeping, the shift-race stage buffer, the "any-hold
-/// gates PC shift" effective-shift rule. All three machines' 8255 PPI
+/// 10 × 8 active-low matrix backing, the input contract
+/// (<see cref="IKeyboardInput"/>), the hold bookkeeping, the shift-race
+/// stage buffer, the "any-hold gates PC shift" effective-shift rule. All three machines' 8255 PPI
 /// wiring is identical at this layer (strobe 0-9 → Port A, column
 /// bits back on Port B, pressed = 0), so the primitives are shared
 /// verbatim.
@@ -17,11 +17,14 @@ namespace MZRaku.Core;
 /// only the per-machine behaviour: the MZ-700 and MZ-800 drive a
 /// scan-detection auto-typer; MZ-80A holds
 /// InvertLetterShift / different special-key map shape /
-/// time-based auto-typer / Ctrl-key routing. Each machine's
-/// OnKeyDown / OnKeyPress / OnKeyUp handlers stay per-machine
-/// because the divergences there (Ctrl handling,
-/// case-inversion) resist a clean shared skeleton
-/// without risk to the shift-race timing behaviour.
+/// time-based auto-typer / Ctrl-key routing.
+///
+/// The base implements <see cref="IKeyboardInput"/> itself, the same
+/// for every machine and every front end (v1.6 Phase 1.3): it records
+/// PC Shift from the flags each event carries, and pairs a text event
+/// with the key down waiting for it. Each machine supplies
+/// <see cref="KeyDown"/>, <see cref="Character"/> and
+/// <see cref="KeyUp"/>, which still hold its own layering.
 ///
 /// The shift-slot coordinate is exposed via <see cref="ShiftSlot"/>
 /// — MZ-700 and MZ-800 SHIFT sit at (8, 0), MZ-80A at (0, 0). The
@@ -53,10 +56,16 @@ public abstract class KeyboardMatrixBase : IKeyboardMatrix, IKeyboardInput
     /// <summary>Live holds keyed by the originating PC virtual key.</summary>
     protected readonly Dictionary<HostKey, ActiveHold> _holds = new();
 
-    /// <summary>Most-recent KeyDown VK expected to pair with a KeyPress char.</summary>
-    protected HostKey _pendingDownVk = HostKey.None;
+    /// <summary>
+    /// The key down waiting for its text event (<see cref="AwaitText"/>),
+    /// or None.
+    /// </summary>
+    private HostKey _pendingDownVk = HostKey.None;
 
-    /// <summary>Latest observed PC-shift state.</summary>
+    /// <summary>
+    /// PC Shift as the latest key event's flags gave it (see
+    /// <see cref="IKeyboardInput"/>: the front end has corrected them).
+    /// </summary>
     protected bool _pcShift;
 
     /// <summary>
@@ -213,23 +222,57 @@ public abstract class KeyboardMatrixBase : IKeyboardMatrix, IKeyboardInput
     protected static bool IsShiftKey(HostKey k) =>
         k == HostKey.ShiftKey || k == HostKey.LShiftKey || k == HostKey.RShiftKey;
 
-    public abstract bool OnKeyDown(HostKey keyData);
-    public abstract void OnKeyPress(char ch);
-    public abstract bool OnKeyUp(HostKey keyData);
+    // ---- The input contract (IKeyboardInput) ---------------------------
+
+    /// <inheritdoc/>
+    public bool OnKeyDown(HostKey keyData)
+    {
+        _pcShift = (keyData & HostKey.Shift) != 0;
+        return KeyDown(keyData);
+    }
+
+    /// <inheritdoc/>
+    public void OnText(char ch)
+    {
+        Diag.LastKeyChar = ch;
+        if (_pendingDownVk == HostKey.None) return;
+        var vk = _pendingDownVk;
+        _pendingDownVk = HostKey.None;
+        Character(vk, ch);
+    }
+
+    /// <inheritdoc/>
+    public bool OnKeyUp(HostKey keyData)
+    {
+        _pcShift = (keyData & HostKey.Shift) != 0;
+        if (_pendingDownVk == (keyData & HostKey.KeyCode)) _pendingDownVk = HostKey.None;
+        return KeyUp(keyData);
+    }
 
     /// <summary>
-    /// PC shift state as of a key-down. The Shift flag can lag on the
-    /// very first shift key-down, so a Shift key itself also counts.
+    /// The machine's key-down: the override and special-key layers. A key
+    /// left to the char map calls <see cref="AwaitText"/> and returns
+    /// false. PC Shift (<see cref="_pcShift"/>) is already set.
     /// </summary>
-    protected static bool PcShiftAfterKeyDown(HostKey keyData) =>
-        (keyData & HostKey.Shift) != 0 || IsShiftKey(keyData & HostKey.KeyCode);
+    protected abstract bool KeyDown(HostKey keyData);
 
     /// <summary>
-    /// PC shift state after a key-up: a released Shift key no longer
-    /// counts, even while its flag is still set.
+    /// The character <paramref name="vk"/> typed: the char-map layer.
     /// </summary>
-    protected static bool PcShiftAfterKeyUp(HostKey keyData) =>
-        (keyData & HostKey.Shift) != 0 && !IsShiftKey(keyData & HostKey.KeyCode);
+    protected abstract void Character(HostKey vk, char ch);
+
+    /// <summary>
+    /// The machine's key-up: release the key's hold and recompute SHIFT.
+    /// PC Shift (<see cref="_pcShift"/>) is already set, and the key no
+    /// longer waits for text.
+    /// </summary>
+    protected abstract bool KeyUp(HostKey keyData);
+
+    /// <summary>
+    /// Leave <paramref name="vk"/> waiting for its text event, which
+    /// <see cref="OnText"/> passes to <see cref="Character"/>.
+    /// </summary>
+    protected void AwaitText(HostKey vk) => _pendingDownVk = vk;
 
     /// <summary>
     /// Per-frame progression of staged shifted-key presses.

@@ -8,8 +8,8 @@ namespace MZRaku.Core;
 /// character (cursor arrows, function keys, Enter, Esc/BREAK, Insert /
 /// Delete / Backspace, MZ CTRL, ALPHA / GRAPH mode toggles, TAB).
 ///
-/// Consulted by <see cref="Mz800Keyboard.OnKeyDown"/> before deferring
-/// to the char-driven path. Non-printables never reach OnKeyPress and
+/// Consulted by <see cref="Mz800Keyboard.KeyDown"/> before deferring
+/// to the char-driven path. Non-printables type no character and
 /// would otherwise fall through unhandled.
 ///
 /// Coordinates are drawn from <see cref="Mz800MatrixReference"/>. The
