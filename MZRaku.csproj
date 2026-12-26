@@ -35,7 +35,7 @@
        are affected — Debug build and dotnet run are unchanged.
        EnableCompressionInSingleFile is not used here: it's only valid
        for self-contained bundles, and we ship framework-dependent
-       (assumes the .NET 8 Desktop Runtime is installed). -->
+       (assumes the .NET 10 Desktop Runtime is installed). -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>

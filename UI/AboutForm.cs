@@ -163,7 +163,7 @@ public sealed class AboutForm : Form
 
         body.Controls.Add(new Label
         {
-            Text = "A Sharp MZ-700 / MZ-80A / MZ-800 emulator written in C#/.NET 8. "
+            Text = "A Sharp MZ-700 / MZ-80A / MZ-800 emulator written in C#/.NET 10. "
                 + "Switch machines via System → Machine.",
             AutoSize = true,
             MaximumSize = new Size(380, 0),
