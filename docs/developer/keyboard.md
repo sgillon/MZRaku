@@ -194,8 +194,12 @@ directly, not through holds.
 
 **`KeyboardAutoTyper` (MZ-700, MZ-800)** watches the ROM's scan. For
 each press it sets SHIFT if needed and waits until the ROM has read
-strobe 8, then sets the key and waits until its strobe is read, then
-releases it and waits for one more read. Each wait gives up after 10
+strobe 8, then sets the key and waits until its strobe has been read
+in two separate frames, then releases it and waits for one more read.
+The second read matters because the ROM's key routine reads a key
+again to confirm it: a key let go after a single read late in a frame
+was dropped. (Dragon Caves' auto-RUN typed "UN" once Z80Core gave
+`LD r,(HL)` its real 7 T-states, v1.6 Phase 1.3a.) Each wait gives up after 10
 frames (`ScanTimeoutFrames`). After CR it waits a fixed 30 frames
 while BASIC stores the line. Entry points: `TypeString` (CR is
 `\r`) and `TypePress` (one cell).

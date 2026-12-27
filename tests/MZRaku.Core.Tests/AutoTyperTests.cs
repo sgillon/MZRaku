@@ -11,12 +11,13 @@ public class AutoTyperTests
 {
     [Theory]
     [InlineData(M.MZ700), InlineData(M.MZ800)]
-    public void ScanWatchingTyperMovesOnOnceTheKeyIsRead(MachineType m)
+    public void ScanWatchingTyperMovesOnOnceTheKeyIsReadTwice(MachineType m)
     {
         var rig = new KeyboardRig(m);
         rig.Type("A!");
-        // A one frame, up; then SHIFT a frame ahead of the 1 key.
-        Assert.Equal(new[] { "4,7 x1", "- x2", "8,0 x1", "5,7 8,0 x1", "- x4" }, rig.ScanFrames(9));
+        // A down until read in two frames (the ROM reads a key again to
+        // confirm it), up; then SHIFT a frame ahead of the 1 key.
+        Assert.Equal(new[] { "4,7 x2", "- x2", "8,0 x1", "5,7 8,0 x2", "- x3" }, rig.ScanFrames(10));
     }
 
     [Theory]
@@ -25,10 +26,32 @@ public class AutoTyperTests
     {
         var rig = new KeyboardRig(m);
         rig.Type("A");
-        rig.Frames(10);                      // nobody scans
-        Assert.Equal("4,7", rig.Scan());     // still held (and now read)
+        rig.Frames(11);                      // nobody scans
+        Assert.Equal("", rig.Scan());        // given up
+
+        rig = new KeyboardRig(m);
+        rig.Type("A");
+        rig.Frames(10);
+        Assert.Equal("4,7", rig.Scan());     // still held a frame earlier
+    }
+
+    [Theory]
+    [InlineData(M.MZ700), InlineData(M.MZ800)]
+    public void ScanWatchingTyperGivesUpWaitingForTheSecondRead(MachineType m)
+    {
+        var rig = new KeyboardRig(m);
+        rig.Type("A");
         rig.Frames(1);
+        Assert.Equal("4,7", rig.Scan());     // read once
+        rig.Frames(11);                      // never again
         Assert.Equal("", rig.Scan());
+
+        rig = new KeyboardRig(m);
+        rig.Type("A");
+        rig.Frames(1);
+        rig.Scan();
+        rig.Frames(10);
+        Assert.Equal("4,7", rig.Scan());     // still held a frame earlier
     }
 
     [Theory]
@@ -37,7 +60,7 @@ public class AutoTyperTests
     {
         var rig = new KeyboardRig(m);
         rig.Type("\rA");
-        Assert.Equal(new[] { "0,0 x1", "- x32", "4,7 x1", "- x2" }, rig.ScanFrames(36));
+        Assert.Equal(new[] { "0,0 x2", "- x32", "4,7 x2", "- x2" }, rig.ScanFrames(38));
     }
 
     [Fact]

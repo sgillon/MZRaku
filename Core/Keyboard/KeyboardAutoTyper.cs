@@ -18,7 +18,8 @@ namespace MZRaku.Core;
 ///
 /// Uses scan detection rather than fixed hold counts: after
 /// asserting a press, wait for the ROM's scan-loop to observe the
-/// affected row before advancing. Falls back to a
+/// affected row in two separate frames (its key routine reads a key
+/// again to confirm it) before releasing. Falls back to a
 /// <see cref="ScanTimeoutFrames"/> timeout so a masked-interrupt
 /// mid-routine can't wedge the typer forever. Shifted presses are
 /// staged — SHIFT (8, 0) is asserted first and we wait for row 8
@@ -46,6 +47,7 @@ public sealed class KeyboardAutoTyper
         Idle,
         AwaitShiftScan,   // shifted keys only — wait for OS to see shift
         AwaitKeyScan,     // wait for OS to see the key (with shift if any)
+        AwaitKeyConfirm,  // ...and see it again in a later frame (debounce)
         AwaitRelease,     // wait for OS to see key-up
         EnterCooldown     // BASIC line-parse delay after Enter
     }
@@ -151,17 +153,32 @@ public sealed class KeyboardAutoTyper
             case AutoPhase.AwaitKeyScan:
             {
                 var pa = _current!.Value;
-                bool observed = _kb.WasStrobeScanned(pa.Row);
-                if (observed || --_phaseFramesLeft <= 0)
+                if (_kb.WasStrobeScanned(pa.Row))
                 {
-                    // Release both key and (any) shift together.
-                    _kb.SetMatrix(pa.Row, pa.Col, false);
-                    if (pa.MzShift)
-                        _kb.SetMatrix(8, 0, false);
+                    // Seen once. The ROM's key routine reads the row
+                    // again to confirm the key is still down, so keep
+                    // it down until a later frame has scanned it too:
+                    // a press seen by a single read just before the
+                    // frame ended was released before the confirming
+                    // read, and dropped (Dragon Caves' auto-RUN typed
+                    // "UN" once Z80Core 8352b4c gave LD r,(HL) its
+                    // real 7 T-states).
                     _kb.ClearScanObservation();
-                    _phase = AutoPhase.AwaitRelease;
+                    _phase = AutoPhase.AwaitKeyConfirm;
                     _phaseFramesLeft = ScanTimeoutFrames;
                 }
+                else if (--_phaseFramesLeft <= 0)
+                {
+                    ReleaseCurrent(pa);
+                }
+                break;
+            }
+
+            case AutoPhase.AwaitKeyConfirm:
+            {
+                var pa = _current!.Value;
+                if (_kb.WasStrobeScanned(pa.Row) || --_phaseFramesLeft <= 0)
+                    ReleaseCurrent(pa);
                 break;
             }
 
@@ -193,5 +210,17 @@ public sealed class KeyboardAutoTyper
                 }
                 break;
         }
+    }
+
+    // Release the key and (any) shift together, then wait for the ROM
+    // to see the key-up.
+    private void ReleaseCurrent(Press pa)
+    {
+        _kb.SetMatrix(pa.Row, pa.Col, false);
+        if (pa.MzShift)
+            _kb.SetMatrix(8, 0, false);
+        _kb.ClearScanObservation();
+        _phase = AutoPhase.AwaitRelease;
+        _phaseFramesLeft = ScanTimeoutFrames;
     }
 }
