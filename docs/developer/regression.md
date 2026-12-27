@@ -41,10 +41,12 @@ runs only where they have been set up.
 ### On GitHub
 
 `.github/workflows/ci.yml` runs on every push and pull request, on
-Windows, Linux and macOS: it builds the core and the headless runner
+Windows and Linux: it builds the core and the headless runner
 (and the app, on Windows) and runs `tests/MZRaku.Core.Tests`, which
 needs no firmware. The suite itself doesn't run there yet, as it needs
-the ROMs; that is planned for v1.6.0.
+the ROMs; that is planned for v1.6.0. (macOS was in the matrix until
+2026-12-27, when it was dropped: GitHub's Mac runner kept failing to
+start, and Mac support is a nice-to-have.)
 
 ### When a case differs
 

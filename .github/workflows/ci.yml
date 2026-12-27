@@ -1,5 +1,7 @@
-# Builds the portable projects and runs the firmware-free tests on all
-# three platforms (v1.6 Phase 1). No Sharp ROMs and no secrets here: the
+# Builds the portable projects and runs the firmware-free tests on
+# Windows and Linux (v1.6 Phase 1). macOS was dropped on 2026-12-27:
+# GitHub's hosted Mac runner kept failing to start, and Mac support is
+# a nice-to-have. No Sharp ROMs and no secrets here: the
 # regression suite, which needs both, joins in Phase 4
 # (docs/v1.6-plan.md). Kept close to the sister project APVSRaku's.
 name: CI
@@ -23,8 +25,6 @@ jobs:
             rid: win-x64
           - os: ubuntu-latest
             rid: linux-x64
-          - os: macos-latest
-            rid: osx-arm64
     runs-on: ${{ matrix.os }}
 
     steps:
